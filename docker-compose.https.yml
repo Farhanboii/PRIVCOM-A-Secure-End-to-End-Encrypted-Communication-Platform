@@ -1,0 +1,49 @@
+# Serves PrivCom over HTTPS through Caddy. Use together with the main file:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.https.yml up -d --build
+#
+# Set DOMAIN in .env. With a public domain that points at this machine (and
+# BIND_ADDRESS=0.0.0.0), Caddy gets a Let's Encrypt certificate. With the
+# default, localhost, it uses its own local certificate authority, which the
+# browser warns about until you trust it.
+#
+# The browser then reaches everything through https://DOMAIN: the page, /api
+# and /socket.io. The backend and frontend ports are no longer published, so
+# Caddy is the only way in.
+
+services:
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:80:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:443:443"
+      - "${BIND_ADDRESS:-127.0.0.1}:443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  backend:
+    environment:
+      CLIENT_ORIGIN: https://${DOMAIN:-localhost}
+      # One proxy (Caddy) in front of the backend.
+      TRUST_PROXY: 1
+    ports: !reset []
+
+  frontend:
+    build:
+      args:
+        # Same origin as the page, so no backend address is baked in.
+        VITE_API_URL: /api
+        VITE_SOCKET_URL: /
+    ports: !reset []
+
+volumes:
+  caddy_data:
+  caddy_config:
