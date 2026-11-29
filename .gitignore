@@ -1,0 +1,25 @@
+# Secrets. Only .env.example is committed.
+.env
+.env.*
+!.env.example
+!.env.test.example
+!frontend/.env.tunnel
+
+# Dependencies and builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local Postgres cluster and logs
+backend/.pgdata/
+*.log
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# Output of scripts/security (traffic captures, results)
+scripts/security/out/
