@@ -1,0 +1,10 @@
+node_modules
+dist
+.pgdata
+.env
+.env.*
+tests
+coverage
+.git
+*.log
+temp_query.sql
