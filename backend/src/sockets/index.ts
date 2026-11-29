@@ -5,6 +5,7 @@ import { env } from "../config/env";
 import { AuthService } from "../services/auth.service";
 import { verifyAccessToken } from "../utils/jwt";
 import { logger } from "../utils/logger";
+import { registerMessageHandlers } from "./messages";
 
 export type SocketServer = Server;
 
@@ -71,6 +72,8 @@ export const createSocketServer = (server: HTTPServer): SocketServer => {
       }, Math.max(msUntilExpiry, 0));
       socket.on("disconnect", () => clearTimeout(timer));
     }
+
+    registerMessageHandlers(io, socket);
 
     socket.on("disconnect", (reason) => {
       logger.info("Socket disconnected", { socketId: socket.id, userId: user.sub, reason });
