@@ -1,0 +1,135 @@
+// Prisma schema for PrivCom backend data models
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageType {
+  TEXT
+  ATTACHMENT
+  CALL_SIGNAL
+}
+
+enum CallStatus {
+  INITIATED
+  RINGING
+  ACTIVE
+  ENDED
+  FAILED
+}
+
+model User {
+  id                  String        @id @default(cuid())
+  email               String        @unique
+  username            String        @unique
+  passwordHash        String
+  displayName         String?
+  avatarUrl           String?
+  identityKeyPublic   String
+  notificationPubKey  String?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  lastSeenAt          DateTime?
+  isVerified          Boolean       @default(false)
+
+  messagesSent        Message[]     @relation("MessageSender")
+  messagesReceived    Message[]     @relation("MessageRecipient")
+  sessions            Session[]
+  keyBundles          KeyBundle[]
+  callsInitiated      CallSession[] @relation("CallInitiator")
+  callsReceived       CallSession[] @relation("CallRecipient")
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  refreshToken String   @unique
+  userAgent   String?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  expiresAt   DateTime
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model KeyBundle {
+  id                   String          @id @default(cuid())
+  userId               String
+  deviceLabel          String?
+  registrationId       Int
+  identityKeyPublic    String
+  signedPreKeyPublic   String
+  signedPreKeySignature String
+  signedPreKeyId       Int?
+  lastUploadedAt       DateTime        @default(now())
+
+  user                 User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  oneTimePreKeys       OneTimePreKey[]
+}
+
+model OneTimePreKey {
+  id          String   @id @default(cuid())
+  bundleId    String
+  keyId       Int
+  publicKey   String
+  consumed    Boolean  @default(false)
+  consumedAt  DateTime?
+  createdAt   DateTime @default(now())
+
+  bundle      KeyBundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+
+  @@unique([bundleId, keyId])
+}
+
+model Message {
+  id            String       @id @default(cuid())
+  senderId      String
+  recipientId   String
+  ciphertext    String
+  messageType   MessageType  @default(TEXT)
+  ratchetHeader Json?
+  metadata      Json?
+  sentAt        DateTime     @default(now())
+  deliveredAt   DateTime?
+  readAt        DateTime?
+  serverDeletedAt DateTime?
+  // The recipient's new device asked for this message again (see MessageService.requestResends).
+  resendRequestedAt DateTime?
+
+  sender        User         @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient     User         @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  attachment    Attachment?
+}
+
+model Attachment {
+  id              String   @id @default(cuid())
+  messageId       String   @unique
+  mediaType       String
+  storageUrl      String
+  encryptionNonce String
+  sizeBytes       Int
+  createdAt       DateTime @default(now())
+
+  message         Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}
+
+model CallSession {
+  id            String     @id @default(cuid())
+  initiatorId   String
+  recipientId   String
+  offerSdp      String?
+  answerSdp     String?
+  iceCandidates Json?
+  status        CallStatus @default(INITIATED)
+  startedAt     DateTime?
+  endedAt       DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  initiator     User       @relation("CallInitiator", fields: [initiatorId], references: [id], onDelete: Cascade)
+  recipient     User       @relation("CallRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+}
